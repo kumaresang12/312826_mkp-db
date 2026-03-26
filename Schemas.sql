@@ -126,7 +126,20 @@ CREATE TABLE IF NOT EXISTS neump.llm_config (
    endpoint TEXT,
    token TEXT NOT NULL
 );
-
+-- =========================
+-- vector config
+-- =========================
+CREATE TABLE IF NOT EXISTS neump.vector_config
+(
+   vector_config_id integer NOT NULL GENERATED ALWAYS AS IDENTITY,
+   vector_type character varying(255),
+   url character varying(255),
+   port integer,
+   username character varying(256) NOT NULL UNIQUE,
+   password character varying(256),
+   is_active boolean DEFAULT true,
+   PRIMARY KEY (vector_config_id)
+);
 -- =========================
 -- Agent
 -- =========================
