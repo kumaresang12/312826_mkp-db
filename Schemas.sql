@@ -185,7 +185,7 @@ CREATE TABLE neump.agent (
    CONSTRAINT fk_agent_department
        FOREIGN KEY (department_id)
        REFERENCES neump.department(department_id)
-       ON DELETE SET NULL,
+       ON DELETE SET NULL
 );
 
 
