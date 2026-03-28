@@ -383,6 +383,16 @@ CREATE TABLE neump.navigation_pane_configuration (
 );
 
 -- =========================
+-- Display Card Items
+-- =========================
+CREATE TABLE neump.display_card_items (
+    card_items_id integer NOT NULL GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    card_name TEXT NOT NULL UNIQUE,                       
+    description TEXT NOT NULL,              
+    logo TEXT,                              
+    is_active BOOLEAN NOT NULL DEFAULT TRUE
+);
+-- =========================
 -- FUNCTIONS & TRIGGERS
 -- =========================
 
