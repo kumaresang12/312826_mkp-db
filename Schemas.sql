@@ -332,7 +332,7 @@ CREATE TABLE neump.runtime_configuration (
    runtime_name VARCHAR(255) NOT NULL UNIQUE,
    description TEXT,
    runtime_service VARCHAR(150),
-   runtime_type VARCHAR(50) NOT NULL CHECK (runtime_type IN ('managed', 'custom')),
+   runtime_type VARCHAR(50) NOT NULL CHECK (runtime_type IN ('managed', 'common')),
    cloud_provider VARCHAR(150),
    common_runtime_type VARCHAR(150),
    runtime_input_registration_details JSONB,
