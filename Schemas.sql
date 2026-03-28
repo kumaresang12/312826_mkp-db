@@ -126,7 +126,20 @@ CREATE TABLE IF NOT EXISTS neump.llm_config (
    endpoint TEXT,
    token TEXT NOT NULL
 );
-
+-- =========================
+-- vector config
+-- =========================
+CREATE TABLE IF NOT EXISTS neump.vector_config
+(
+   vector_config_id integer NOT NULL GENERATED ALWAYS AS IDENTITY,
+   vector_type character varying(255),
+   url character varying(255),
+   port integer,
+   username character varying(256) NOT NULL UNIQUE,
+   password character varying(256),
+   is_active boolean DEFAULT true,
+   PRIMARY KEY (vector_config_id)
+);
 -- =========================
 -- Agent
 -- =========================
@@ -161,21 +174,52 @@ CREATE TABLE neump.agent (
    created_at TIMESTAMP DEFAULT now(),
    updated_at TIMESTAMP DEFAULT now(),
    merge_ref TEXT DEFAULT '',
-   catalog_id INT DEFAULT 1,
-   catalog_data_id INT DEFAULT 1,
+   catalog_id INTEGER[],
+   catalog_data_id INTEGER[],
+   runtime TEXT DEFAULT '',
+   deployed BOOLEAN DEFAULT FALSE,
+   has_ui BOOLEAN DEFAULT FALSE,
+   agentasmcp BOOLEAN DEFAULT FALSE,
+   usage JSONB DEFAULT '{"rating": "4.8", "total_runs": "10"}',
+   integration TEXT[] DEFAULT ARRAY['Figma','jira','ServiceNow'],
    CONSTRAINT fk_agent_department
        FOREIGN KEY (department_id)
        REFERENCES neump.department(department_id)
        ON DELETE SET NULL,
-   CONSTRAINT fk_agent_catalog
-       FOREIGN KEY (catalog_id)
-       REFERENCES neump.catalog(catalog_id)
-       ON DELETE SET NULL,
-   CONSTRAINT fk_agent_catalog_data
-       FOREIGN KEY (catalog_data_id)
-       REFERENCES neump.catalog_data(catalog_data_id)
-       ON DELETE SET NULL
 );
+
+
+-- =========================
+-- MCP
+-- =========================
+
+CREATE TABLE neump.mcp (
+    id INTEGER NOT NULL GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    asset_id VARCHAR(100) UNIQUE NOT NULL,
+    name VARCHAR(255) NOT NULL,
+    description TEXT,
+    type VARCHAR(50) NOT NULL,
+    version VARCHAR(20) NOT NULL,
+    publisher VARCHAR(100) NOT NULL,
+    license VARCHAR(100),
+    domain INTEGER[],
+    department INTEGER NOT NULL,
+    capabilities TEXT[],
+    integrations TEXT[],
+    published BOOLEAN DEFAULT FALSE,
+    active BOOLEAN DEFAULT TRUE,
+    status VARCHAR(50) DEFAULT 'draft',
+    merge_ref VARCHAR(255),
+    catalog INTEGER[],
+    catalog_data INTEGER[],
+    runtime VARCHAR(100) DEFAULT NULL,
+    deployed BOOLEAN DEFAULT FALSE,
+    updated_by VARCHAR(100),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    usage JSONB DEFAULT '{"rating": "4.8", "total_runs": "10"}'
+);
+
 
 -- =========================
 -- Contribution Validation
@@ -282,18 +326,22 @@ CREATE TABLE IF NOT EXISTS neump.app_configurations (
 -- Runtime Configuration (comment fixed)
 -- =========================
 
+
 CREATE TABLE neump.runtime_configuration (
-    runtime_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    runtime_name VARCHAR(255) NOT NULL UNIQUE,
-    endpoint TEXT,
-    description TEXT,
-    runtime_framework_name VARCHAR(150),
-    cloud_provider VARCHAR(150),
-    region VARCHAR(150),
-    status VARCHAR(100),
-    is_active BOOLEAN DEFAULT TRUE,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+   runtime_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+   runtime_name VARCHAR(255) NOT NULL UNIQUE,
+   description TEXT,
+   runtime_service VARCHAR(150),
+   runtime_type VARCHAR(50) NOT NULL CHECK (runtime_type IN ('managed', 'custom')),
+   cloud_provider VARCHAR(150),
+   common_runtime_type VARCHAR(150),
+   runtime_input_registration_details JSONB,
+   runtime_output_registration_details JSONB,
+   namespace VARCHAR(150),
+   status VARCHAR(100),
+   is_active BOOLEAN DEFAULT TRUE,
+   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 -- =========================
@@ -369,6 +417,16 @@ CREATE TABLE neump.navigation_pane_configuration (
     is_active BOOLEAN NOT NULL DEFAULT TRUE
 );
 
+-- =========================
+-- Display Card Items
+-- =========================
+CREATE TABLE neump.display_card_items (
+    card_items_id integer NOT NULL GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    card_name TEXT NOT NULL UNIQUE,                       
+    description TEXT NOT NULL,              
+    logo TEXT,                              
+    is_active BOOLEAN NOT NULL DEFAULT TRUE
+);
 -- =========================
 -- FUNCTIONS & TRIGGERS
 -- =========================
