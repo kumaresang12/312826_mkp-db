@@ -194,8 +194,8 @@ CREATE TABLE neump.agent (
 -- =========================
 
 CREATE TABLE neump.mcp (
-    id INTEGER NOT NULL GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    asset_id VARCHAR(100) UNIQUE NOT NULL,
+    id INTEGER NOT NULL GENERATED ALWAYS AS IDENTITY,
+    asset_id VARCHAR(100) NOT NULL,
     name VARCHAR(255) NOT NULL,
     description TEXT,
     type VARCHAR(50) NOT NULL,
@@ -217,8 +217,32 @@ CREATE TABLE neump.mcp (
     updated_by VARCHAR(100),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    usage JSONB DEFAULT '{"rating": "4.8", "total_runs": "10"}'
+    usage JSONB DEFAULT '{"rating": "4.8", "total_runs": "10"}',
+    CONSTRAINT mcp_pkey PRIMARY KEY (id),
+    CONSTRAINT mcp_asset_id_key UNIQUE (asset_id),
+    CONSTRAINT fk_mcp_department FOREIGN KEY (department)
+        REFERENCES neump.department (department_id) MATCH SIMPLE
+        ON UPDATE NO ACTION
+        ON DELETE NO ACTION,
+    CONSTRAINT mcp_type_check CHECK (
+        type::text = ANY (ARRAY[
+            'packaged'::character varying::text,
+            'deployed'::character varying::text,
+            'source_code'::character varying::text
+        ])
+    )
 );
+
+
+CREATE INDEX idx_mcp_type ON neump.mcp(type);
+CREATE INDEX idx_mcp_publisher ON neump.mcp(publisher);
+CREATE INDEX idx_mcp_status ON neump.mcp(status);
+CREATE INDEX idx_mcp_published ON neump.mcp(published);
+CREATE INDEX idx_mcp_department ON neump.mcp(department);
+CREATE INDEX idx_mcp_catalog ON neump.mcp USING GIN (catalog);
+CREATE INDEX idx_mcp_catalog_data ON neump.mcp USING GIN (catalog_data);
+CREATE INDEX idx_mcp_asset_id ON neump.mcp(asset_id);
+CREATE INDEX idx_mcp_active ON neump.mcp(active);
 
 
 -- =========================
@@ -240,6 +264,9 @@ CREATE TABLE neump.contribution_validation (
        FOREIGN KEY (asset_type_id)
        REFERENCES neump.asset_type(asset_type_id)
 );
+
+CREATE INDEX idx_cv_contribution_status
+ON neump.contribution_validation (contribution_id, validator_status);
 
 -- =========================
 -- Ecosystem Partner
@@ -462,39 +489,45 @@ BEFORE UPDATE ON neump.agent
 FOR EACH ROW
 EXECUTE FUNCTION neump.agent_id_guard();
 
-CREATE INDEX idx_cv_contribution_status
-ON neump.contribution_validation (contribution_id, validator_status);
+
+--- Trigger to update agent validation status based on contribution_validation entries
 
 CREATE OR REPLACE FUNCTION neump.agent_validation_status()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 AS $$
 BEGIN
+    -- Run only when status actually changes
     IF NEW.validator_status IS DISTINCT FROM OLD.validator_status THEN
 
-        IF EXISTS (
+        -- Ensure no validations are in_progress
+        IF NOT EXISTS (
             SELECT 1
             FROM neump.contribution_validation cv
             WHERE cv.contribution_id = NEW.contribution_id
-              AND cv.validator_status = 'failed'
+              AND cv.validator_status = 'in_progress'
         ) THEN
-            UPDATE neump.agent
-            SET validation_status = 'failed',
-                is_publish = FALSE,
-                updated_at = now()
-            WHERE contribution_id = NEW.contribution_id;
 
-        ELSIF NOT EXISTS (
-            SELECT 1
-            FROM neump.contribution_validation cv
-            WHERE cv.contribution_id = NEW.contribution_id
-              AND cv.validator_status <> 'passed'
-        ) THEN
-            UPDATE neump.agent
-            SET validation_status = 'validated',
-                is_publish = TRUE,
-                updated_at = now()
-            WHERE contribution_id = NEW.contribution_id;
+            -- If ANY validation FAILED → mark agent as FAILED
+            IF EXISTS (
+                SELECT 1
+                FROM neump.contribution_validation cv
+                WHERE cv.contribution_id = NEW.contribution_id
+                  AND cv.validator_status = 'failed'
+            ) THEN
+                UPDATE neump.agent
+                SET validation_status = 'failed',
+                    updated_at = now()
+                WHERE contribution_id = NEW.contribution_id;
+
+            -- Else ALL must be PASSED → mark VALIDATED
+            ELSE
+                UPDATE neump.agent
+                SET validation_status = 'validated',
+                    updated_at = now()
+                WHERE contribution_id = NEW.contribution_id;
+            END IF;
+
         END IF;
 
     END IF;
