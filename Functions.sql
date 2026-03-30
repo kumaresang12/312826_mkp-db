@@ -58,25 +58,28 @@ CREATE OR REPLACE FUNCTION neump.create_mcp(
     p_status VARCHAR(50) DEFAULT 'draft',
     p_deployed BOOLEAN DEFAULT FALSE,
     p_usage JSONB DEFAULT '{"rating": "4.8", "total_runs": "10"}'::jsonb,
+    p_contribution_id UUID DEFAULT NULL,
     p_merge_ref VARCHAR(255) DEFAULT NULL,
     p_updated_by VARCHAR(100) DEFAULT NULL
 ) RETURNS TABLE(
     id INTEGER,
+    contribution_id UUID,
     asset_id VARCHAR(100),
     created_at TIMESTAMP
 ) AS $$
 BEGIN
     RETURN QUERY
     INSERT INTO neump.mcp (
-        name, type, version, publisher, department, description, license,
+        contribution_id, name, type, version, publisher, department, description, license,
         domain, capabilities, integrations, catalog, catalog_data, runtime,
         published, active, status, deployed, usage, merge_ref, updated_by
     ) VALUES (
+        COALESCE(p_contribution_id, uuid_generate_v4()),
         p_name, p_type, p_version, p_publisher, p_department, p_description, p_license,
         p_domain, p_capabilities, p_integrations, p_catalog, p_catalog_data, p_runtime,
         p_published, p_active, p_status, p_deployed, p_usage, p_merge_ref, p_updated_by
     )
-    RETURNING neump.mcp.id, neump.mcp.asset_id, neump.mcp.created_at;
+    RETURNING neump.mcp.id, neump.mcp.contribution_id, neump.mcp.asset_id, neump.mcp.created_at;
 END;
 $$ LANGUAGE plpgsql;
 
