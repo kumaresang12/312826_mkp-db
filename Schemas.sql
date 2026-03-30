@@ -602,3 +602,13 @@ CREATE TRIGGER trg_insert_active_catalogs
 AFTER INSERT ON neump.department
 FOR EACH ROW
 EXECUTE FUNCTION neump.insert_active_catalogs_for_department();
+
+
+----SECRET STORE-------------
+CREATE TABLE neump.secret_store_config
+(
+    secret_store_id integer NOT NULL GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    provider_type character varying(150) NOT NULL,
+    region TEXT NOT NULL,
+    is_active boolean DEFAULT true
+);
