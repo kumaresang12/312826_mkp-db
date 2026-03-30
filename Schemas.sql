@@ -91,11 +91,34 @@ CREATE TABLE neump.catalog_data (
     catalog_data_name VARCHAR(255) NOT NULL,
     is_active BOOLEAN DEFAULT FALSE,
     icon TEXT DEFAULT 'Users',
+    display_order INT;
     CONSTRAINT fk_catalogdata_catalog
         FOREIGN KEY (catalog_id)
         REFERENCES neump.catalog(catalog_id)
         ON DELETE CASCADE
 );
+-- =========================
+-- function and function trigger for order
+-- on table catalog_data
+-- =========================
+CREATE OR REPLACE FUNCTION neump.set_catalog_data_order()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF NEW.display_order IS NULL THEN
+        SELECT COALESCE(MAX(display_order), 0) + 1
+        INTO NEW.display_order
+        FROM neump.catalog_data
+        WHERE catalog_id = NEW.catalog_id;
+    END IF;
+ 
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+ 
+CREATE TRIGGER trg_set_catalog_data_order
+BEFORE INSERT ON neump.catalog_data
+FOR EACH ROW
+EXECUTE FUNCTION neump.set_catalog_data_order();
 
 -- =========================
 -- Project Details
