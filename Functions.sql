@@ -1,21 +1,18 @@
--- Function to generate unique asset_id
 CREATE OR REPLACE FUNCTION neump.generate_mcp_asset_id()
 RETURNS TRIGGER AS $$
 DECLARE
-    type_slug TEXT;
-    uuid_value TEXT;
     new_asset_id TEXT;
 BEGIN
-    type_slug := LOWER(REGEXP_REPLACE(COALESCE(NEW.type, 'unknown'), '[^a-zA-Z0-9]+', '-', 'g'));
-    type_slug := TRIM(BOTH '-' FROM type_slug);
-    uuid_value := SUBSTRING(REPLACE(gen_random_uuid()::TEXT, '-', ''), 1, 8);
+    IF NEW.id IS NULL THEN
+        NEW.id := nextval(pg_get_serial_sequence('neump.mcp', 'id'));
+    END IF;
 
-    new_asset_id := 'MCP-' || type_slug || '-' || uuid_value;
-    
+    new_asset_id := 'mcp_' || NEW.id::text;
+
     IF LENGTH(new_asset_id) > 100 THEN
         new_asset_id := SUBSTRING(new_asset_id, 1, 100);
     END IF;
-    
+
     NEW.asset_id := new_asset_id;
     RETURN NEW;
 END;
@@ -61,25 +58,28 @@ CREATE OR REPLACE FUNCTION neump.create_mcp(
     p_status VARCHAR(50) DEFAULT 'draft',
     p_deployed BOOLEAN DEFAULT FALSE,
     p_usage JSONB DEFAULT '{"rating": "4.8", "total_runs": "10"}'::jsonb,
+    p_contribution_id UUID DEFAULT NULL,
     p_merge_ref VARCHAR(255) DEFAULT NULL,
     p_updated_by VARCHAR(100) DEFAULT NULL
 ) RETURNS TABLE(
     id INTEGER,
+    contribution_id UUID,
     asset_id VARCHAR(100),
     created_at TIMESTAMP
 ) AS $$
 BEGIN
     RETURN QUERY
     INSERT INTO neump.mcp (
-        name, type, version, publisher, department, description, license,
+        contribution_id, name, type, version, publisher, department, description, license,
         domain, capabilities, integrations, catalog, catalog_data, runtime,
         published, active, status, deployed, usage, merge_ref, updated_by
     ) VALUES (
+        COALESCE(p_contribution_id, uuid_generate_v4()),
         p_name, p_type, p_version, p_publisher, p_department, p_description, p_license,
         p_domain, p_capabilities, p_integrations, p_catalog, p_catalog_data, p_runtime,
         p_published, p_active, p_status, p_deployed, p_usage, p_merge_ref, p_updated_by
     )
-    RETURNING neump.mcp.id, neump.mcp.asset_id, neump.mcp.created_at;
+    RETURNING neump.mcp.id, neump.mcp.contribution_id, neump.mcp.asset_id, neump.mcp.created_at;
 END;
 $$ LANGUAGE plpgsql;
 
@@ -157,4 +157,4 @@ BEGIN
     WHERE id = p_id AND active = TRUE
     RETURNING *;
 END;
-$$ LANGUAGE plpgsql; 
+$$ LANGUAGE plpgsql;
