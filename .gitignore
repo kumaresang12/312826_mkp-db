@@ -1,0 +1,11 @@
+# Ignore everything by default
+*
+
+# Keep directories traversable
+!*/
+
+# Track SQL files
+!*.sql
+
+# Track this file
+!.gitignore

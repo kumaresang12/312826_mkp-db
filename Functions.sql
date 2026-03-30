@@ -1,21 +1,18 @@
--- Function to generate unique asset_id
 CREATE OR REPLACE FUNCTION neump.generate_mcp_asset_id()
 RETURNS TRIGGER AS $$
 DECLARE
-    type_slug TEXT;
-    uuid_value TEXT;
     new_asset_id TEXT;
 BEGIN
-    type_slug := LOWER(REGEXP_REPLACE(COALESCE(NEW.type, 'unknown'), '[^a-zA-Z0-9]+', '-', 'g'));
-    type_slug := TRIM(BOTH '-' FROM type_slug);
-    uuid_value := SUBSTRING(REPLACE(gen_random_uuid()::TEXT, '-', ''), 1, 8);
+    IF NEW.id IS NULL THEN
+        NEW.id := nextval(pg_get_serial_sequence('neump.mcp', 'id'));
+    END IF;
 
-    new_asset_id := 'MCP-' || type_slug || '-' || uuid_value;
-    
+    new_asset_id := 'mcp_' || NEW.id::text;
+
     IF LENGTH(new_asset_id) > 100 THEN
         new_asset_id := SUBSTRING(new_asset_id, 1, 100);
     END IF;
-    
+
     NEW.asset_id := new_asset_id;
     RETURN NEW;
 END;
@@ -157,4 +154,4 @@ BEGIN
     WHERE id = p_id AND active = TRUE
     RETURNING *;
 END;
-$$ LANGUAGE plpgsql; 
+$$ LANGUAGE plpgsql;
