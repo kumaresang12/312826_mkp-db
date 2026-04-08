@@ -692,3 +692,37 @@ scm_id integer NOT NULL GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
    token_name TEXT NOT NULL,
    mcp_name varchar(100) NOT NULL
 );
+
+--agent authentication ----
+
+CREATE TABLE neump.agent_authentication (
+    agent_authentication_id INTEGER NOT NULL GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ 
+    agent_type VARCHAR(100) NOT NULL,
+    agent_id INT,
+    agent_name VARCHAR(100),
+ 
+    auth_type VARCHAR(20) NOT NULL CHECK (
+        auth_type IN ('oauth', 'api_key', 'jwt', 'basic', 'bearer')
+    ),
+ 
+    -- Basic Auth
+    username TEXT,
+    password TEXT,
+ 
+    -- OAuth / JWT
+    client_id TEXT,
+    client_secret TEXT,
+    token_endpoint TEXT,
+ 
+    -- Common token field (API Key / JWT / Bearer)
+    token TEXT,
+ 
+    -- Metadata
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ 
+    CONSTRAINT fk_agent_id
+        FOREIGN KEY (agent_id)
+        REFERENCES neump.agent(agent_id)
+);
