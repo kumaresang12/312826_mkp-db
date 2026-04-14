@@ -91,7 +91,7 @@ CREATE TABLE neump.catalog_data (
     catalog_data_name VARCHAR(255) NOT NULL,
     is_active BOOLEAN DEFAULT FALSE,
     icon TEXT DEFAULT 'Users',
-    display_order INT;
+    display_order INT,
     CONSTRAINT fk_catalogdata_catalog
         FOREIGN KEY (catalog_id)
         REFERENCES neump.catalog(catalog_id)
