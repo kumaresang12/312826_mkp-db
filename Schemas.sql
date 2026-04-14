@@ -632,7 +632,7 @@ BEGIN
         NEW.department_id,
         c.catalog_id,
         cd.catalog_data_id,
-        TRUE   
+        False   
     FROM neump.catalog c
     JOIN neump.catalog_data cd 
         ON cd.catalog_id = c.catalog_id
