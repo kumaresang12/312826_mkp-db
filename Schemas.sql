@@ -398,19 +398,33 @@ CREATE TABLE neump.runtime_configuration (
 -- =========================
 -- Department Catalog Mapper
 -- =========================
-CREATE TABLE IF NOT EXISTS neump.department_catalog_mapper (
+CREATE TABLE neump.department_catalog_mapper (
     id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ 
     department_id INTEGER NOT NULL,
     catalog_id INTEGER NOT NULL,
+    catalog_data_id INTEGER NOT NULL,
+ 
     is_active BOOLEAN DEFAULT FALSE,
+ 
+    -- Foreign Keys
     CONSTRAINT fk_department
         FOREIGN KEY (department_id)
-        REFERENCES neump.department(department_id),
+        REFERENCES neump.department(department_id)
+        ON DELETE CASCADE,
+ 
     CONSTRAINT fk_catalog
         FOREIGN KEY (catalog_id)
-        REFERENCES neump.catalog(catalog_id),
-    CONSTRAINT unique_department_catalog
-        UNIQUE (department_id, catalog_id)
+        REFERENCES neump.catalog(catalog_id)
+        ON DELETE CASCADE,
+ 
+    CONSTRAINT fk_catalog_data
+        FOREIGN KEY (catalog_data_id)
+        REFERENCES neump.catalog_data(catalog_data_id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT unique_department_catalog_data
+        UNIQUE (department_id, catalog_id, catalog_data_id)
 );
 
 -- =========================
@@ -612,15 +626,25 @@ EXECUTE FUNCTION neump.insert_default_validations_for_department();
 CREATE OR REPLACE FUNCTION neump.insert_active_catalogs_for_department()
 RETURNS TRIGGER AS $$
 BEGIN
-    INSERT INTO neump.department_catalog_mapper (department_id, catalog_id, is_active)
-    SELECT NEW.department_id, c.catalog_id, FALSE
+    INSERT INTO neump.department_catalog_mapper 
+        (department_id, catalog_id, catalog_data_id, is_active)
+    SELECT 
+        NEW.department_id,
+        c.catalog_id,
+        cd.catalog_data_id,
+        False   
     FROM neump.catalog c
-    WHERE c.is_active = TRUE
-    ON CONFLICT (department_id, catalog_id) DO NOTHING;
-
+    JOIN neump.catalog_data cd 
+        ON cd.catalog_id = c.catalog_id
+    WHERE 
+        c.is_active = TRUE
+        AND cd.is_active = TRUE
+    ON CONFLICT (department_id, catalog_id, catalog_data_id) DO NOTHING;
+ 
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
+
 
 CREATE TRIGGER trg_insert_active_catalogs
 AFTER INSERT ON neump.department
@@ -635,4 +659,70 @@ CREATE TABLE neump.secret_store_config
     provider_type character varying(150) NOT NULL,
     region TEXT NOT NULL,
     is_active boolean DEFAULT true
+);
+
+--session management--------
+
+CREATE TABLE neump.session_management (
+   id integer NOT NULL GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+   session_id UUID NOT NULL,
+   asset_id VARCHAR(255),
+   agent_name VARCHAR(255),
+   user_name VARCHAR(255), 
+   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+--chat history-----------------
+CREATE TABLE neump.chat_history (
+   id integer NOT NULL GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+       session_id UUID NOT NULL,
+       user_name VARCHAR,
+       asset_id VARCHAR,
+       conversation JSONB,
+       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+       );
+
+-- scm config-------------------
+
+CREATE TABLE neump.scm_config(
+scm_id integer NOT NULL GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+   scm_name character varying(100) NOT NULL,
+   repo_url TEXT,
+   organization TEXT,
+   token_name TEXT NOT NULL,
+   mcp_name varchar(100) NOT NULL
+);
+
+--agent authentication ----
+
+CREATE TABLE neump.agent_authentication (
+    agent_authentication_id INTEGER NOT NULL GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ 
+    agent_type VARCHAR(100) NOT NULL,
+    agent_id INT,
+    agent_name VARCHAR(100),
+ 
+    auth_type VARCHAR(20) NOT NULL CHECK (
+        auth_type IN ('oauth', 'api_key', 'jwt', 'basic', 'bearer')
+    ),
+ 
+    -- Basic Auth
+    username TEXT,
+    password TEXT,
+ 
+    -- OAuth / JWT
+    client_id TEXT,
+    client_secret TEXT,
+    token_endpoint TEXT,
+ 
+    -- Common token field (API Key / JWT / Bearer)
+    token TEXT,
+ 
+    -- Metadata
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ 
+    CONSTRAINT fk_agent_id
+        FOREIGN KEY (agent_id)
+        REFERENCES neump.agent(agent_id)
 );
