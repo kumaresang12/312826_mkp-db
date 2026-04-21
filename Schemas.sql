@@ -721,7 +721,9 @@ CREATE TABLE neump.agent_authentication (
     -- Metadata
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
- 
+    headers TEXT,
+    client_scope TEXT,
+    agentcard_endpoint TEXT,
     CONSTRAINT fk_agent_id
         FOREIGN KEY (agent_id)
         REFERENCES neump.agent(agent_id)
