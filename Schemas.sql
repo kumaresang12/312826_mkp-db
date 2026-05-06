@@ -658,6 +658,10 @@ CREATE TABLE neump.secret_store_config
     secret_store_id integer NOT NULL GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     provider_type character varying(150) NOT NULL,
     region TEXT NOT NULL,
+	 access_key character varying NOT NULL,
+	 secret_key character varying NOT NULL,
+	 kms_key character varying NOT NULL,
+	 config_mode character varying NOT NULL,
     is_active boolean DEFAULT true
 );
 
