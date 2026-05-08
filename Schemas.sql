@@ -732,3 +732,25 @@ CREATE TABLE neump.agent_authentication (
         FOREIGN KEY (agent_id)
         REFERENCES neump.agent(agent_id)
 );
+
+
+----FAVORITES-------------
+CREATE TABLE neump.favorites (
+    enterprise_id TEXT PRIMARY KEY,
+favorites_assets TEXT[]
+);
+
+
+-----Non Compliant Agent Tracking Added for temprory based to run the synops agent -------------
+CREATE TABLE neump.non_compliant_agent (
+    id integer NOT NULL GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    agent_id INT NOT NULL,
+    name VARCHAR(255) NOT NULL,
+    input_schema JSONB,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_non_compliant_agent
+        FOREIGN KEY (agent_id)
+        REFERENCES neump.agent(agent_id)
+);
+ 
