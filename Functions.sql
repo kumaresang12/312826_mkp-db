@@ -158,3 +158,76 @@ BEGIN
     RETURNING *;
 END;
 $$ LANGUAGE plpgsql;
+
+
+-- =========================
+-- SKILL TRIGGER FUNCTION: NAME GUARD
+-- =========================
+CREATE OR REPLACE FUNCTION neump.skill_name_guard()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.name := btrim(NEW.name);
+
+    IF NEW.name = '' THEN
+        RAISE EXCEPTION 'Skill name cannot be empty';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM neump.skill s
+        WHERE lower(btrim(s.name)) = lower(NEW.name)
+          AND s.id IS DISTINCT FROM NEW.id
+    ) THEN
+        RAISE EXCEPTION 'Skill name "%" already exists. Please choose a different name.', NEW.name
+            USING ERRCODE = '23505';
+    END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_skill_name_guard ON neump.skill;
+
+CREATE TRIGGER trg_skill_name_guard
+BEFORE INSERT OR UPDATE OF name
+ON neump.skill
+FOR EACH ROW
+EXECUTE FUNCTION neump.skill_name_guard();
+
+-- =========================
+-- SKILL TRIGGER FUNCTION: ASSET ID + LAST UPDATED
+-- =========================
+CREATE OR REPLACE FUNCTION neump.skill_id_guard()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF TG_OP = 'INSERT' THEN
+        NEW.asset_id := 'skill_' || NEW.id;
+        RETURN NEW;
+    END IF;
+
+    IF TG_OP = 'UPDATE' THEN
+        IF OLD.asset_id IS NOT NULL AND NEW.asset_id <> OLD.asset_id THEN
+            RAISE EXCEPTION 'asset_id cannot be updated';
+        END IF;
+
+        NEW.last_updated := now();
+        RETURN NEW;
+    END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_skill_asset_insert ON neump.skill;
+CREATE TRIGGER trg_skill_asset_insert
+BEFORE INSERT ON neump.skill
+FOR EACH ROW
+EXECUTE FUNCTION neump.skill_id_guard();
+
+DROP TRIGGER IF EXISTS trg_skill_asset_update ON neump.skill;
+CREATE TRIGGER trg_skill_asset_update
+BEFORE UPDATE ON neump.skill
+FOR EACH ROW
+EXECUTE FUNCTION neump.skill_id_guard();
+
+----------------------------------------------------------------

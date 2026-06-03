@@ -38,3 +38,60 @@ VALUES
     ('H&PS', 'Healthcare and Public Sector related industries', TRUE),
     ('Financial Services', 'Banking, insurance, and financial institutions', TRUE),
     ('CMT', 'Communications, Media, and Technology industries', TRUE);
+
+
+-- Dummy insert for neump.skill
+-- Note: asset_id is auto-set by trigger (trg_skill_asset_insert)
+
+INSERT INTO neump.skill (
+    name,
+    description,
+    type,
+    version,
+    publisher,
+    license,
+    executable,
+    domain,
+    department,
+    capabilities,
+    integrations,
+    published,
+    active,
+    status,
+    repo_url,
+    branch,
+    merge_ref,
+    catalog,
+    catalog_data,
+    runtime,
+    deployed,
+    usage,
+    created_by,
+    updated_by
+)
+VALUES (
+    'plan-text-normalizer-demo',
+    'Dummy deployed skill for testing contribution flow',
+    'deployed',
+    '1.0.0',
+    'user',
+    'MIT',
+    TRUE,
+    ARRAY[1,2],
+    1,
+    ARRAY['Skill Discovery','Schema Contract'],
+    ARRAY['API Generation Agent'],
+    FALSE,
+    TRUE,
+    'submitted',
+    NULL,
+    NULL,
+    '',
+    ARRAY[1],
+    ARRAY[10],
+    'api',
+    TRUE,
+    '{"rating":"4.8","total_runs":"10"}'::jsonb,
+    'user',
+    'user'
+);

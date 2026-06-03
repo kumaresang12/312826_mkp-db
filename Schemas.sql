@@ -754,3 +754,69 @@ CREATE TABLE neump.non_compliant_agent (
         REFERENCES neump.agent(agent_id)
 );
  
+-- =========================
+-- SKILL TABLE
+-- =========================
+CREATE TABLE IF NOT EXISTS neump.skill (
+    id INTEGER GENERATED ALWAYS AS IDENTITY,
+    contribution_id UUID NOT NULL DEFAULT uuid_generate_v4(),
+    asset_id VARCHAR(100) NOT NULL,
+    name VARCHAR(255) NOT NULL,
+    description TEXT,
+
+    -- aligned with agent/mcp contribution type
+    type VARCHAR(50) NOT NULL
+        CHECK (type IN ('packaged', 'deployed', 'source_code')),
+
+    version VARCHAR(20) NOT NULL,
+    publisher VARCHAR(100),
+    license VARCHAR(100),
+
+    -- minimal skill flags
+    executable BOOLEAN DEFAULT TRUE,
+
+    -- platform classification
+    domain INTEGER[],
+    department INTEGER,
+    capabilities TEXT[],
+    integrations TEXT[],
+
+    -- lifecycle/governance (aligned with existing tables)
+    published BOOLEAN DEFAULT FALSE,
+    active BOOLEAN DEFAULT TRUE,
+    status VARCHAR(50) DEFAULT 'draft',
+    repo_url VARCHAR(500),
+    branch VARCHAR(255),
+    merge_ref VARCHAR(255),
+    catalog INTEGER[],
+    catalog_data INTEGER[],
+    runtime VARCHAR(100),
+    deployed BOOLEAN DEFAULT FALSE,
+
+    usage JSONB DEFAULT '{"rating":"4.8","total_runs":"10"}'::jsonb,
+
+    created_by VARCHAR(100),
+    updated_by VARCHAR(100),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    last_updated TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT skill_pkey PRIMARY KEY (id),
+    CONSTRAINT skill_asset_id_key UNIQUE (asset_id),
+    CONSTRAINT fk_skill_department FOREIGN KEY (department)
+        REFERENCES neump.department (department_id)
+        ON UPDATE NO ACTION
+        ON DELETE NO ACTION
+);
+
+-- =========================
+-- INDEXES
+-- =========================
+CREATE INDEX IF NOT EXISTS idx_skill_status
+    ON neump.skill(status);
+
+CREATE INDEX IF NOT EXISTS idx_skill_published_active
+    ON neump.skill(published, active);
+
+-- Case-insensitive, trimmed uniqueness for name
+CREATE UNIQUE INDEX IF NOT EXISTS ux_skill_name_ci
+    ON neump.skill (lower(btrim(name)));
