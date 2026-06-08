@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS neump.asset_type (
    asset_type_name VARCHAR(150) NOT NULL,
    description TEXT,
    is_active BOOLEAN DEFAULT TRUE,
+   is_enabled BOOLEAN DEFAULT TRUE,
    image TEXT,
    reference_table_name TEXT,
    label TEXT
