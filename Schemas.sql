@@ -671,21 +671,54 @@ CREATE TABLE neump.secret_store_config
 CREATE TABLE neump.session_management (
    id integer NOT NULL GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
    session_id UUID NOT NULL,
-   asset_id VARCHAR(255),
+   asset_id VARCHAR(255) NOT NULL,
    agent_name VARCHAR(255),
-   user_name VARCHAR(255), 
-   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+   user_name VARCHAR(255),
+   session_name VARCHAR(255), 
+   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+   CONSTRAINT session_management_session_id_key UNIQUE (session_id),
+   CONSTRAINT session_management_asset_id_fkey
+      FOREIGN KEY (asset_id) REFERENCES neump.agent(asset_id) ON DELETE CASCADE
 );
 
---chat history-----------------
-CREATE TABLE neump.chat_history (
-   id integer NOT NULL GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-       session_id UUID NOT NULL,
-       user_name VARCHAR,
-       asset_id VARCHAR,
-       conversation JSONB,
-       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-       );
+--chat messages-----------------
+CREATE TABLE neump.chat_messages (
+  id            integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  session_id    UUID NOT NULL REFERENCES neump.session_management(session_id) ON DELETE CASCADE,
+  role          VARCHAR(20) NOT NULL CHECK (role IN ('user', 'assistant', 'system', 'tool')),        
+  content       TEXT NOT NULL,
+  metadata      JSONB,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_messages_id_created
+  ON neump.chat_messages (session_id, id);
+
+-- attachments -----------------
+CREATE TABLE neump.attachments (
+  attachment_id  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  session_id     UUID NOT NULL
+                 REFERENCES neump.session_management(session_id) ON DELETE CASCADE,
+  user_name      VARCHAR(255) NOT NULL,
+  filename       VARCHAR(512) NOT NULL,
+  mime_type      VARCHAR(255) NOT NULL,
+  size_bytes     BIGINT NOT NULL,
+  storage_key    TEXT NOT NULL,
+  status         VARCHAR(32) NOT NULL DEFAULT 'pending'
+                 CHECK (status IN ('pending','uploaded','ready','failed','deleted')),
+  metadata       JSONB,
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at     TIMESTAMPTZ
+);
+
+-- attachments and messages join table for many-to-many relationship -------------
+CREATE TABLE neump.message_attachments (
+  message_id     BIGINT NOT NULL
+                 REFERENCES neump.chat_messages(id) ON DELETE CASCADE,
+  attachment_id  UUID NOT NULL
+                 REFERENCES neump.attachments(attachment_id) ON DELETE CASCADE,
+  PRIMARY KEY (message_id, attachment_id)
+);
 
 -- scm config-------------------
 
