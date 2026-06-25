@@ -368,6 +368,7 @@ CREATE TABLE IF NOT EXISTS neump.app_configurations (
     config_type character varying(50) NOT NULL,
     config_name character varying(100) NOT NULL,
     config_data jsonb NOT NULL,
+	secret_name TEXT,
     is_active boolean DEFAULT true,
     created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
     updated_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
