@@ -230,4 +230,82 @@ BEFORE UPDATE ON neump.skill
 FOR EACH ROW
 EXECUTE FUNCTION neump.skill_id_guard();
 
+-- =========================
+-- DATA PRODUCT TRIGGER FUNCTION: NAME GUARD
+-- =========================
+
+CREATE OR REPLACE FUNCTION neump.dataproduct_name_guard()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.name := btrim(NEW.name);
+
+    IF NEW.name = '' THEN
+        RAISE EXCEPTION 'Data product name cannot be empty';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM neump.dataproduct dp
+        WHERE lower(btrim(dp.name)) = lower(NEW.name)
+          AND dp.id IS DISTINCT FROM NEW.id
+    ) THEN
+        RAISE EXCEPTION
+            'Data product name "%" already exists. Please choose a different name.',
+            NEW.name
+            USING ERRCODE = '23505';
+    END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_dataproduct_name_guard ON neump.dataproduct;
+CREATE TRIGGER trg_dataproduct_name_guard
+BEFORE INSERT OR UPDATE OF name
+ON neump.dataproduct
+FOR EACH ROW
+EXECUTE FUNCTION neump.dataproduct_name_guard();
+
+-- =========================
+-- DATA PRODUCT TRIGGER FUNCTION: ASSET ID + LAST UPDATED
+-- =========================
+
+CREATE OR REPLACE FUNCTION neump.dataproduct_id_guard()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF TG_OP = 'INSERT' THEN
+        NEW.asset_id := 'dataproduct_' || NEW.id;
+        RETURN NEW;
+    END IF;
+
+    IF TG_OP = 'UPDATE' THEN
+        IF OLD.asset_id IS NOT NULL
+           AND NEW.asset_id <> OLD.asset_id THEN
+            RAISE EXCEPTION 'asset_id cannot be updated';
+        END IF;
+
+        NEW.last_updated := now();
+        RETURN NEW;
+    END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_dataproduct_asset_insert ON neump.dataproduct;
+CREATE TRIGGER trg_dataproduct_asset_insert
+BEFORE INSERT
+ON neump.dataproduct
+FOR EACH ROW
+EXECUTE FUNCTION neump.dataproduct_id_guard();
+
+
+DROP TRIGGER IF EXISTS trg_dataproduct_asset_update ON neump.dataproduct;
+CREATE TRIGGER trg_dataproduct_asset_update
+BEFORE UPDATE
+ON neump.dataproduct
+FOR EACH ROW
+EXECUTE FUNCTION neump.dataproduct_id_guard();
+
+
 ----------------------------------------------------------------

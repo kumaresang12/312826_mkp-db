@@ -855,3 +855,50 @@ CREATE INDEX IF NOT EXISTS idx_skill_published_active
 -- Case-insensitive, trimmed uniqueness for name
 CREATE UNIQUE INDEX IF NOT EXISTS ux_skill_name_ci
     ON neump.skill (lower(btrim(name)));
+
+-- =========================
+-- DATA PRODUCTS TABLE
+-- =========================
+
+CREATE TABLE IF NOT EXISTS neump.dataproduct (
+    id INTEGER GENERATED ALWAYS AS IDENTITY,
+    contribution_id UUID NOT NULL DEFAULT uuid_generate_v4(),
+    asset_id VARCHAR(100) NOT NULL,
+    name VARCHAR(255) NOT NULL,
+    description TEXT,
+    type VARCHAR(50) NOT NULL,
+    version VARCHAR(20) NOT NULL,
+    publisher VARCHAR(100) NOT NULL,
+    domain INTEGER[],
+    department INTEGER NOT NULL,
+    published BOOLEAN DEFAULT FALSE,
+    active BOOLEAN DEFAULT TRUE,
+    status VARCHAR(50) DEFAULT 'draft',
+    catalog INTEGER[],
+    catalog_data INTEGER[],
+    usage JSONB DEFAULT '{"rating":"4.8"}'::jsonb,
+    updated_by VARCHAR(100),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    last_updated TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT dataproduct_pkey PRIMARY KEY (id),
+    CONSTRAINT dataproduct_asset_id_key UNIQUE (asset_id),
+    CONSTRAINT fk_dataproduct_department
+        FOREIGN KEY (department)
+        REFERENCES neump.department (department_id)
+        ON UPDATE NO ACTION
+        ON DELETE NO ACTION
+);
+
+-- =========================
+-- INDEXES
+-- =========================
+
+CREATE INDEX IF NOT EXISTS idx_dataproduct_status
+    ON neump.dataproduct(status);
+
+CREATE INDEX IF NOT EXISTS idx_dataproduct_published_active
+    ON neump.dataproduct(published, active);
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_dataproduct_name_ci
+    ON neump.dataproduct(lower(btrim(name)));
