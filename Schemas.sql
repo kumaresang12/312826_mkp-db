@@ -756,6 +756,7 @@ CREATE TABLE neump.agent_authentication (
  
     -- Common token field (API Key / JWT / Bearer)
     token TEXT,
+	token_type TEXT,
  
     -- Metadata
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
