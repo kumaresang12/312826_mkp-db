@@ -308,4 +308,74 @@ FOR EACH ROW
 EXECUTE FUNCTION neump.dataproduct_id_guard();
 
 
+-- =========================
+-- PLUGIN TRIGGER FUNCTION: NAME GUARD
+-- =========================
+CREATE OR REPLACE FUNCTION neump.plugin_name_guard()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.name := btrim(NEW.name);
+
+    IF NEW.name = '' THEN
+        RAISE EXCEPTION 'Plugin name cannot be empty';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM neump.plugin s
+        WHERE lower(btrim(s.name)) = lower(NEW.name)
+          AND s.id IS DISTINCT FROM NEW.id
+    ) THEN
+        RAISE EXCEPTION 'Plugin name "%" already exists. Please choose a different name.', NEW.name
+            USING ERRCODE = '23505';
+    END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_plugin_name_guard ON neump.plugin;
+
+CREATE TRIGGER trg_plugin_name_guard
+BEFORE INSERT OR UPDATE OF name
+ON neump.plugin
+FOR EACH ROW
+EXECUTE FUNCTION neump.plugin_name_guard();
+
+-- =========================
+-- PLUGIN TRIGGER FUNCTION: ASSET ID + LAST UPDATED
+-- =========================
+CREATE OR REPLACE FUNCTION neump.plugin_id_guard()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF TG_OP = 'INSERT' THEN
+        NEW.asset_id := 'plugin_' || NEW.id;
+        RETURN NEW;
+    END IF;
+
+    IF TG_OP = 'UPDATE' THEN
+        IF OLD.asset_id IS NOT NULL AND NEW.asset_id <> OLD.asset_id THEN
+            RAISE EXCEPTION 'asset_id cannot be updated';
+        END IF;
+
+        NEW.last_updated := now();
+        RETURN NEW;
+    END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_plugin_asset_insert ON neump.plugin;
+CREATE TRIGGER trg_plugin_asset_insert
+BEFORE INSERT ON neump.plugin
+FOR EACH ROW
+EXECUTE FUNCTION neump.plugin_id_guard();
+
+DROP TRIGGER IF EXISTS trg_plugin_asset_update ON neump.plugin;
+CREATE TRIGGER trg_plugin_asset_update
+BEFORE UPDATE ON neump.plugin
+FOR EACH ROW
+EXECUTE FUNCTION neump.plugin_id_guard();
+
 ----------------------------------------------------------------
