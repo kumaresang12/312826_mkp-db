@@ -902,3 +902,67 @@ CREATE INDEX IF NOT EXISTS idx_dataproduct_published_active
 
 CREATE UNIQUE INDEX IF NOT EXISTS ux_dataproduct_name_ci
     ON neump.dataproduct(lower(btrim(name)));
+
+
+-- =========================
+-- PLUGIN TABLE
+-- =========================
+CREATE TABLE IF NOT EXISTS neump.plugin (
+    id INTEGER GENERATED ALWAYS AS IDENTITY,
+    contribution_id UUID NOT NULL DEFAULT uuid_generate_v4(),
+    asset_id VARCHAR(100) NOT NULL,
+    name VARCHAR(255) NOT NULL,
+    description TEXT,
+
+    -- aligned with plugin contribution type
+    type VARCHAR(50) NOT NULL
+        CHECK (type IN ('generic', 'platform_specific')),
+
+    version VARCHAR(20) NOT NULL,
+    publisher VARCHAR(100),
+    platform VARCHAR(100),
+    license VARCHAR(100),
+
+    -- platform classification
+    domain INTEGER[],
+    department INTEGER,
+    capabilities TEXT[],
+    integrations TEXT[],
+
+    -- lifecycle/governance (aligned with existing tables)
+    published BOOLEAN DEFAULT FALSE,
+    active BOOLEAN DEFAULT TRUE,
+    status VARCHAR(50) DEFAULT 'draft',
+    repo_url VARCHAR(500),
+    branch VARCHAR(255),
+    merge_ref VARCHAR(255),
+    catalog INTEGER[],
+    catalog_data INTEGER[],
+
+    usage JSONB DEFAULT '{"rating":"4.8","total_runs":"10"}'::jsonb,
+
+    created_by VARCHAR(100),
+    updated_by VARCHAR(100),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    last_updated TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT plugin_pkey PRIMARY KEY (id),
+    CONSTRAINT plugin_asset_id_key UNIQUE (asset_id),
+    CONSTRAINT fk_plugin_department FOREIGN KEY (department)
+        REFERENCES neump.department (department_id)
+        ON UPDATE NO ACTION
+        ON DELETE NO ACTION
+);
+
+-- =========================
+-- INDEXES
+-- =========================
+CREATE INDEX IF NOT EXISTS idx_plugin_status
+    ON neump.plugin(status);
+
+CREATE INDEX IF NOT EXISTS idx_plugin_published_active
+    ON neump.plugin(published, active);
+
+-- Case-insensitive, trimmed uniqueness for name
+CREATE UNIQUE INDEX IF NOT EXISTS ux_plugin_name_ci
+    ON neump.plugin (lower(btrim(name)));
