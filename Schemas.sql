@@ -1,4 +1,5 @@
 CREATE SCHEMA IF NOT EXISTS neump;
+CREATE SCHEMA IF NOT EXISTS hierarchy_app;
 
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
@@ -966,3 +967,111 @@ CREATE INDEX IF NOT EXISTS idx_plugin_published_active
 -- Case-insensitive, trimmed uniqueness for name
 CREATE UNIQUE INDEX IF NOT EXISTS ux_plugin_name_ci
     ON neump.plugin (lower(btrim(name)));
+
+-- hierarchyapp schema L1 to L9 flow
+CREATE TABLE IF NOT EXISTS hierarchy_app.tenant ( 
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, 
+    code VARCHAR(100) NOT NULL UNIQUE, 
+    name VARCHAR(200) NOT NULL, 
+    description TEXT NULL, 
+    max_depth SMALLINT NOT NULL DEFAULT 9, 
+    status VARCHAR(20) NOT NULL DEFAULT 'active', 
+    created_by VARCHAR(200) NULL, 
+    updated_by VARCHAR(200) NULL, 
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, 
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, 
+    CONSTRAINT ck_tenant_max_depth 
+        CHECK (max_depth BETWEEN 1 AND 9), 
+    CONSTRAINT ck_tenant_status 
+        CHECK (status IN ('active', 'archived')) 
+); 
+
+CREATE TABLE IF NOT EXISTS hierarchy_app.hierarchy_node ( 
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, 
+    tenant_id BIGINT NOT NULL, 
+    parent_id BIGINT NULL, 
+    name VARCHAR(200) NOT NULL, 
+    slug VARCHAR(200) NOT NULL, 
+    description TEXT NULL, 
+    depth SMALLINT NOT NULL, 
+    sort_order INTEGER NOT NULL DEFAULT 0, 
+    status VARCHAR(20) NOT NULL DEFAULT 'active', 
+    metadata JSONB NULL, 
+    created_by VARCHAR(200) NULL, 
+    updated_by VARCHAR(200) NULL,
+    is_active  BOOLEAN NOT NULL DEFAULT TRUE,
+    is_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    icon TEXT  NOT NULL DEFAULT 'Folder'
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, 
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, 
+    archived_at TIMESTAMPTZ NULL, 
+    CONSTRAINT uq_hierarchy_node_tenant_id_id 
+        UNIQUE (tenant_id, id), 
+    CONSTRAINT fk_hierarchy_node_tenant 
+        FOREIGN KEY (tenant_id) 
+        REFERENCES hierarchy_app.tenant(id), 
+    CONSTRAINT fk_hierarchy_node_parent_same_tenant 
+        FOREIGN KEY (tenant_id, parent_id) 
+        REFERENCES hierarchy_app.hierarchy_node(tenant_id, id), 
+    CONSTRAINT ck_hierarchy_node_depth 
+        CHECK (depth BETWEEN 1 AND 9), 
+    CONSTRAINT ck_hierarchy_node_status 
+        CHECK (status IN ('active', 'archived')), 
+    CONSTRAINT ck_hierarchy_node_not_own_parent 
+        CHECK (parent_id IS NULL OR parent_id <> id), 
+    CONSTRAINT ck_hierarchy_node_root_depth 
+        CHECK ( 
+            (parent_id IS NULL AND depth = 1) 
+            OR 
+            (parent_id IS NOT NULL AND depth >= 2) 
+        ) 
+); 
+
+CREATE TABLE IF NOT EXISTS hierarchy_app.attached_entity ( 
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, 
+    tenant_id BIGINT NOT NULL, 
+    node_id BIGINT NOT NULL, 
+    owner_service VARCHAR(200) NULL, 
+    entity_type VARCHAR(100) NOT NULL, 
+    entity_id VARCHAR(500) NOT NULL, 
+    relation_metadata JSONB NULL, 
+    attached_by VARCHAR(200) NULL, 
+    attached_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, 
+    detached_by VARCHAR(200) NULL, 
+    detached_at TIMESTAMPTZ NULL, 
+    CONSTRAINT fk_attached_entity_tenant 
+        FOREIGN KEY (tenant_id) 
+        REFERENCES hierarchy_app.tenant(id), 
+    CONSTRAINT fk_attached_entity_node_same_tenant 
+        FOREIGN KEY (tenant_id, node_id) 
+        REFERENCES hierarchy_app.hierarchy_node(tenant_id, id) 
+); 
+
+-- required index for the L1 to L9 flow --
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_active_root_slug 
+ON hierarchy_app.hierarchy_node (tenant_id, slug) 
+WHERE parent_id IS NULL AND status = 'active'; 
+
+ 
+CREATE UNIQUE INDEX IF NOT EXISTS uq_active_sibling_slug 
+ON hierarchy_app.hierarchy_node (tenant_id, parent_id, slug) 
+WHERE parent_id IS NOT NULL AND status = 'active'; 
+
+CREATE INDEX IF NOT EXISTS ix_active_children 
+ON hierarchy_app.hierarchy_node (tenant_id, parent_id, sort_order, id) 
+WHERE status = 'active'; 
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_active_attachment 
+ON hierarchy_app.attached_entity ( 
+    tenant_id, 
+    node_id, 
+    COALESCE(owner_service, ''), 
+    entity_type, 
+    entity_id 
+) 
+WHERE detached_at IS NULL; 
+
+CREATE INDEX IF NOT EXISTS ix_active_node_attachments 
+ON hierarchy_app.attached_entity (tenant_id, node_id, id) 
+WHERE detached_at IS NULL;
